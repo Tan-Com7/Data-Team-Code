@@ -1,0 +1,39 @@
+WITH CTE as (
+SELECT 
+    TSFO.CompanyCode,
+    TSFO.INVENTSERIALID, 
+    TSFO.INVENTLOCATIONID,
+    TSFO.[FO-ITEMNO], 
+    TSFO.DATEPHYSICAL, 
+    TSFO.DATEFINANCIAL, 
+    TSFO.COSTAMOUNTPOSTED,
+    TSFO.COSTAMOUNTADJUSTMENT,
+    (TSFO.COSTAMOUNTPOSTED + TSFO.COSTAMOUNTADJUSTMENT) AS FinalCost,
+    TSFO.Transaction_Type,
+    TSFO.[Ref.DocNum] as docid,
+    TSFO.QTY,
+    COUNT(*) OVER (PARTITION BY TSFO.INVENTSERIALID) AS SerialIDDuplicateCount,
+    ROW_NUMBER() OVER (PARTITION BY TSFO.INVENTSERIALID ORDER BY TSFO.DATEPHYSICAL DESC) AS DuplicateRowNum
+FROM PROJECT_1.dbo.Transaction_FO TSFO
+WHERE TSFO.CompanyCode LIKE 'GI%'
+    AND TSFO.INVENTSERIALID IS NOT NULL
+--ORDER BY TSFO.[FO-ITEMNO], TSFO.INVENTSERIALID , TSFO.DATEPHYSICAL, DuplicateRowNum
+)
+
+SELECT T1.*,
+       item.ItemName,
+       sa.*
+FROM CTE T1
+LEFT JOIN syndpdev001.dbo.tm_Item item
+ON T1.[FO-ITEMNO] = item.ItemId
+AND T1.CompanyCode = item.SysCompanyId
+LEFT JOIN syndpdev001.dbo.tb_SalesInvoice sa
+ON T1.docid = sa.SalesId
+AND T1.CompanyCode = sa.SysCompanyId
+AND T1.[FO-ITEMNO] = sa.ItemId
+AND T1.Transaction_Type = 'Sales order'
+WHERE 1=1 
+    AND T1.SerialIDDuplicateCount > 1
+    AND T1.DuplicateRowNum = 1
+
+ORDER BY DATEPHYSICAL DESC, CompanyCode ASC;
