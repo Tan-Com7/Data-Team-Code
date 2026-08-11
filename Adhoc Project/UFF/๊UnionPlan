@@ -1,0 +1,20 @@
+        K2 (Old DB)                    ITOS (New DB)
+             │                              │
+             │                              │
+        K2.Table_A                    ITOS.Table_A
+             │                              │
+             └──────────────┬───────────────┘
+                            ▼
+                    Schema Mapping
+                 (ปรับ Column / Data Type)
+                            │
+                            ▼
+                    Unified Table
+                   เช่น dbo.Table_A
+                            │
+                            ▼
+                   Stored Procedure
+                     Incremental
+                            │
+                            ▼
+                    Update / Insert
