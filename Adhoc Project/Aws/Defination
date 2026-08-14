@@ -1,0 +1,60 @@
+##Medallion Architecture
+หลักการแบ่งระดับข้อมูล (สำหรับ Data Engineer, Data Scientist) ไล่ระดับความสมบูรณ์-สะอาด-พร้อมใช้งาน มี 3 ขั้นหลัก: Bronze > Silver > Gold  
+
+#วัตถุประสงค์ (AWS S3)
+- จัดเก็บข้อมูลบน Data Lake เป็นระบบ แยกตามระดับความพร้อมใช้งาน
+- ลดการ clean/process ข้อมูลซ้ำซ้อน (ทำครั้งเดียว หลายทีมใช้ต่อได้)
+- เพิ่มคุณภาพและความน่าเชื่อถือของข้อมูล (Data Quality) ก่อนถึงผู้ใช้งานปลายทาง
+- รองรับ Data Lineage ตรวจสอบย้อนกลับถึงต้นทางได้เสมอ เพราะ Radata ไม่ได้ถูกลบ/แก้ไข 
+- Data/Users สามารถ Analytic / ML-AI / BI ข้อมูลไปใช้ได้ทันที (ชั้น Gold)
+
+#Flow
+Raw data > Sql/RDS จาก data base เดิม
+  │
+Ingestion
+  │
+  ▼
+Raw data > S3/ datalake
+  │
+  ▼
+Bronze > S3/ datalake
+  │
+  ▼
+Silver > S3/ datalake
+  │
+  ▼
+Gold > S3/ datalake , Redshift/data warehouse
+  │
+  ▼
+Ready to use data  > QuickSight, PowerBI
+  - Analytic
+  - ML/AI
+  - BI
+
+##Defination  On  aws s3
+#Raw data
+> ข้อมูลดิบที่ INGEST มาจาก Legacy database (ส่วนใหญ่เป็น RDS/SQL) แปลงเป็นไฟล์ Object (CSV/JSON/Parquet) เก็บบน S3 ตามต้นฉบับ (as-is) ไม่มีการแก้ไขค่าใดๆ ใช้เป็นจุดอ้างอิง (source of truth) หากต้องย้อนตรวจสอบข้อมูลในขั้นถัดไป
+
+#Bronze
+> จัดระเบียบโครงสร้าง ยังไม่แก้ค่าข้อมูลภายใน record
+> - สแกนมัลแวร์/ไวรัสก่อนนำเข้าระบบ (จาก Flow เดิม แต่หากลดค่าใช้จ่าย ให้ไปแสกนก่อน Ingest โดยเลือกเฉพาะข้อมูลที่เสี่ยง)
+> - คัดกรองข้อมูลที่ไม่ใช้ออก / Column ที่ไม่เกี่ยวกับการใช้งาน
+> - เช็คและตัด duplicate 
+> - ตั้งชื่อ table/column ใหม่ให้เป็นมาตรฐานขององค์กร/ ง่ายต่อการรเรียกใช้งาน
+
+#Silver
+> ข้อมูลถูกจัดเก็บเป็น Partition / Parquet ผ่านการ Clean ระดับ business 
+> - แปลง Data Type ให้ถูกต้อง เช่น string "2024-01-01" → date, string "1,234.56" → decimal
+> - Standardize format เช่น เบอร์โทรให้อยู่รูปแบบเดียวกันทั้งหมด (+66XXXXXXXXX), วันที่ เป็น  (YYYY-MM-DD)
+> - จัดการ Missing/Null value เช่น เติมค่า default ที่ตกลงกันไว้ หรือ drop record ที่ field สำคัญ (primary key) เป็น null
+> - Trim ช่องว่าง/อักขระพิเศษที่ไม่ต้องการ เช่น " ABC  " → "ABC"
+> - Standardize ค่า categorical ให้เป็นค่าเดียวกัน เช่น "M" / "Male" / "ชาย" → "M"
+> - ตรวจสอบ business rule เช่น อายุห้ามติดลบ, ราคาห้ามน้อยกว่า 0 หากผิดให้ flag หรือแยกไปเก็บใน quarantine 
+> - แก้ปัญหา encoding ข้อความ  → UTF-8 กรณีข้อความภาษาไทยอ่านไม่ออก
+
+#Gold (S3)
+> - Join ข้อมูลจากหลาย Silver table ตาม business logic
+> - ใส่ฟังก์ชัน Aggregate เช่น SUM ยอดขาย
+> - อาจทำ Binary-encoding / One -hot -encodeing (แปลงให้เป็น column 0,1)
+> - จัดรูปแบบ field ให้ตรงตาม Business Requirement พร้อมต่อ BI tool ได้โดยตรง
+> - เก็บใน S3 หรือ Redshift ให้ทีม Dashboard, Report, ML ดึงไปใช้ต่อได้ทันที
