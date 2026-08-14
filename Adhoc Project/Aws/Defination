@@ -33,13 +33,13 @@ Ready to use data  > QuickSight, PowerBI
 
 ##Defination  On  aws s3
 #Raw data
-> ข้อมูลดิบที่ INGEST มาจาก Legacy database (ส่วนใหญ่เป็น RDS/SQL) แปลงเป็นไฟล์ Object (CSV/JSON/Parquet) เก็บบน S3 ตามต้นฉบับ (as-is) ไม่มีการแก้ไขค่าใดๆ ใช้เป็นจุดอ้างอิง (source of truth) หากต้องย้อนตรวจสอบข้อมูลในขั้นถัดไป
+> ข้อมูลดิบที่ INGEST มาจาก Legacy database (ส่วนใหญ่เป็น RDS/SQL) แปลงเป็นไฟล์ Object (CSV/JSON/Parquet) เก็บบน S3  ใช้เป็นจุดอ้างอิง (source of truth)
 
 #Bronze
 > จัดระเบียบโครงสร้าง ยังไม่แก้ค่าข้อมูลภายใน record
 > - สแกนมัลแวร์/ไวรัสก่อนนำเข้าระบบ (จาก Flow เดิม แต่หากลดค่าใช้จ่าย ให้ไปแสกนก่อน Ingest โดยเลือกเฉพาะข้อมูลที่เสี่ยง)
 > - คัดกรองข้อมูลที่ไม่ใช้ออก / Column ที่ไม่เกี่ยวกับการใช้งาน
-> - เช็คและตัด duplicate 
+> - เช็คและตัด duplicate (อาจทำในขั้นsilver ได้)
 > - ตั้งชื่อ table/column ใหม่ให้เป็นมาตรฐานขององค์กร/ ง่ายต่อการรเรียกใช้งาน
 
 #Silver
