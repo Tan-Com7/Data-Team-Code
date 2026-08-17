@@ -43,34 +43,29 @@
 * ต้องออกแบบ Failover / Failback เพิ่มเติม
 * ต้องบริหาร Bucket, IAM และ Security Policy ของแต่ละ Region
 
-ดังนั้น **ไม่ควรทำ Multi-Region กับข้อมูลทั้งหมดโดยอัตโนมัติ** แต่ควรทำ Data Classification ก่อน แล้วกำหนดว่า Dataset ใดมีความสำคัญเพียงพอที่จะต้องมี Cross-Region DR * (CRR)ส่วนใหญ่ระดับ ข้อมูลธนาคาร การเงิน ไรแบบนัน
+ดังนั้น **ไม่ควรทำ Multi-Region กับข้อมูลทั้งหมดโดยอัตโนมัติ** แต่ควรทำ Data Classification ก่อน แล้วกำหนดว่า Dataset ใดมีความสำคัญเพียงพอที่จะต้องมี Cross-Region DR * (CRR) ส่วนใหญ่ระดับ ข้อมูลธนาคาร การเงิน ไรแบบนัน
 
 ### ตัวอย่างแนวทางเบื้องต้น
 
-| Data Type                     | ความสำคัญ | Region  | Replication      | Storage                                  |
-| ----------------------------- | --------- | ------- | ---------------- | ---------------------------------------- |
-| Transaction / Critical Data   | สูง       | Primary | พิจารณา CRR       | S3 Standard                              |
-| Sensitive Data                | สูง       | Primary | พิจารณาตาม Policy | S3 Standard / Intelligent-Tiering        |
-| Analytics Data                | กลาง      | Primary | อาจไม่จำเป็น       | S3 Standard / Intelligent-Tiering        |
-| Historical Data               | ต่ำ       | Primary | อาจไม่จำเป็น        | Glacier / Deep Archive                   |
-| Temporary / Re-creatable Data | ต่ำ       | Primary | ไม่จำเป็น           | S3 Standard / One Zone-IA ตามความเหมาะสม |
+| Data Type                     | ความสำคัญ | Region  | Replication      | Storage                                  
+| ----------------------------- | ---------| -------| ----------------| --------------
+| Transaction / Critical Data   | สูง       | Primary | พิจารณา CRR       | S3 Standard                              
+| Sensitive Data                | สูง       | Primary | พิจารณาตาม Policy | S3 Standard / Intelligent       
+| Analytics Data                | กลาง     | Primary | อาจไม่จำเป็น       | S3 Standard / Intelligent      
+| Historical Data               | ต่ำ       | Primary | อาจไม่จำเป็น        | Glacier                  
+| Temporary / Re-creatable Data | ต่ำ       | Primary | ไม่จำเป็น           | S3 Standard 
 
 > หมายเหตุ: Storage Class ต้องพิจารณาจาก Access Pattern และ Retention Policy ไม่ควรเลือก Glacier เพียงเพราะเป็นข้อมูลเก่า เพราะ Glacier มี Retrieval Cost และระยะเวลาขั้นต่ำในการจัดเก็บในบาง Storage Class
 > พิจราณาคร่าวๆ ข้อมูลของ COM7อาจไม่ต้อง  CRR ก็ได้ 
 
 ### task
 
-* [ ] สำรวจและจัดประเภทข้อมูลทั้งหมด
-* [ ] จัดลำดับความสำคัญของข้อมูล Critical / Important / Normal
-* [ ] กำหนด Retention Period ของแต่ละ Dataset
-* [ ] กำหนด RPO / RTO ของข้อมูลแต่ละประเภท  >> ยอมให้ข้อมูลศูฯย์หายได้เท่าไหร่,ยอมให้ระบบหยุดทำงานได้มากสุดเท่าไหร่
-* [ ] กำหนด Bucket Structure
-* [ ] กำหนด Primary Region
-* [ ] ประเมิน Dataset ที่จำเป็นต้องทำ Multi-Region
-* [ ] ประเมิน Storage Class ที่เหมาะสมกับแต่ละ Dataset
-* [ ] ประเมิน Cost ของ S3 Storage + Replication + Data Transfer
-* [ ] ออกแบบ CRR และ Replication Monitoring สำหรับข้อมูลที่จำเป็น
-
+* สำรวจและจัดประเภทข้อมูลทั้งหมด
+* จัดลำดับความสำคัญของข้อมูล Critical / Important / Normal
+* กำหนด Retention Period ของแต่ละ Dataset
+* ประเมิน Dataset ที่จำเป็นต้องทำ Multi-Region
+* ประเมิน Storage Class ที่เหมาะสมกับแต่ละ Dataset
+* ประเมิน Cost ของ S3 Storage +
 ---
 
 # 2. Iceberg Table / Parquet และ Partitioning   *Parquet อ่านว่า พาร์- เค
@@ -148,39 +143,16 @@ month
 year
 month
 day
-```
 
-แต่ไม่ควรแบ่งละเอียดเกินความจำเป็น เพราะจะทำให้เกิด Small Files / Too Many Partitions
-
-### Iceberg
-
-สำหรับ Iceberg สามารถกำหนด Partitioning ผ่าน Iceberg Table ได้ เช่นการ Partition ตามวันที่ โดยไม่จำเป็นต้องจัดการ Partition แบบ Hive-style ด้วยตนเองทั้งหมด
-
-ดังนั้นต้องออกแบบทั้ง
-
-* Iceberg Table Structure
-* Partition Strategy
-* File Size
-* Compression
-* Sort Order
-* Small File Management
-* Query Pattern
+แต่ไม่ควรแบ่งละเอียดเกินความจำเป็น เพราะจะทำให้เกิด Small Files / Too Many Partitions  (ควรแบ่งแค่ต่ำสุด month ก็พอนะ) 
 
 ### Sub-task
 
-* [ ] สำรวจ Query Pattern ของแต่ละ Dataset
-* [ ] ระบุ Column ที่ถูกใช้ใน WHERE / Filter บ่อย
-* [ ] ระบุ Dataset ที่มี Volume สูง
-* [ ] ทดลอง Partition แบบ Year / Month
-* [ ] เปรียบเทียบ Query ก่อนและหลัง Partition
-* [ ] เปรียบเทียบ Data Scanned
-* [ ] เปรียบเทียบ Query Runtime
-* [ ] เปรียบเทียบ Athena Cost
-* [ ] ตรวจสอบจำนวน Partition และ Small Files
-* [ ] กำหนด Partition Strategy สำหรับแต่ละ Table
-* [ ] ทดสอบ Iceberg Partition Evolution / Maintenance ที่เหมาะสม
-
----
+* สำรวจ Query Pattern ของแต่ละ Dataset
+* ระบุ Column ที่ถูกใช้ใน WHERE / Filter บ่อย
+* ระบุ Dataset ที่มี Volume สูง
+* ทดลอง Partition แบบ Year / Month
+* เปรียบเทียบ Query ก่อนและหลัง Partition
 
 # 3. การกำหนด Bronze / Silver / Gold และ Glue Job
 
@@ -217,14 +189,6 @@ Source DB
 Raw
 ```
 
-ควรเน้น
-
-* Data Preservation
-* Traceability
-* Auditability
-* Reprocessing
-
-ไม่ควรทำ Business Transformation หนัก ๆ ใน Layer นี้
 
 #### Bronze
 
@@ -233,22 +197,8 @@ Raw
 * Schema normalization
 * Data type correction
 * Column naming
-* Basic cleansing
-* Duplicate handling ตาม Requirement
-* Basic data validation
-* Convert เป็น Parquet / Iceberg
-* Partitioning ตามความเหมาะสม
-
-ตัวอย่าง:
-
-```text
-Raw
- ↓
-Bronze
-CSV / JSON
- ↓
-Parquet / Iceberg
-```
+* Convert เป็น Parquet / Iceberg *อาจทำ silver ก็ได้
+* Partitioning 
 
 #### Silver
 
@@ -259,12 +209,10 @@ Parquet / Iceberg
 * Data Quality
 * Deduplication
 * Standardization
-* Business-independent cleansing
+* cleansing
 * Data validation
 * การจัดการ Null / Invalid values
-* การรวมข้อมูลที่เป็น Source เดียวกัน
-
-ไม่ควรนำ Business Logic ที่ซับซ้อนทั้งหมดมาใส่ใน Silver หาก Logic นั้นเป็นการสร้าง Dataset สำหรับ Business Use Case เฉพาะ
+* รวมข้อมูล Source เดียวกัน
 
 #### Gold
 
@@ -273,13 +221,10 @@ Parquet / Iceberg
 เช่น
 
 * Aggregation
-* KPI
-* Business Metrics
 * Join หลาย Dataset
 * Feature Engineering
 * One-Hot Encoding
-* Business-specific transformation
-* Data Mart
+
 
 ตัวอย่าง:
 
@@ -291,7 +236,7 @@ Gold
 Athena / Redshift / BI Dashboard
 ```
 
-### ประเด็นเรื่อง Glue Cost
+### ประเด็น  Cost
 
 AWS Glue ETL Jobs มีค่าใช้จ่ายตาม Compute Resources และ Runtime ที่ใช้ โดยคิดค่าบริการเป็นรายเวลา ไม่ได้คิดง่าย ๆ ตามจำนวน Glue Job ที่สร้างขึ้น
 
@@ -355,27 +300,17 @@ Gold
 แล้วเปรียบเทียบ
 
 * Runtime
-* Data scanned
-* DPU / Compute usage
+* Data scanned *จำนวนข้อมูลที่อ่าน read 
+* Compute usage
 * Cost
 * Failure recovery
-* Reprocessing
-* Maintainability
-* Parallel execution
-
 ### Sub-task
 
-* [ ] กำหนด Definition ของ Raw / Bronze / Silver / Gold
-* [ ] กำหนด Transformation ที่อนุญาตในแต่ละ Layer
-* [ ] กำหนด Dataset ที่ต้องผ่านแต่ละ Layer
-* [ ] ออกแบบ Glue Job Architecture
-* [ ] ทดลองแยก Job ตาม Layer
-* [ ] เปรียบเทียบ Runtime
-* [ ] เปรียบเทียบ Compute Usage
-* [ ] เปรียบเทียบ Cost
-* [ ] กำหนด Dependency ระหว่าง Glue Jobs
-* [ ] กำหนด Error Handling / Retry / Monitoring
-* [ ] กำหนด Data Quality Check ระหว่าง Layer
+* กำหนด Definition ของ Raw / Bronze / Silver / Gold
+* กำหนด Dataset ที่ต้องผ่านแต่ละ Layer
+* ออกแบบ Glue Job Architecture
+* ทดลองแยก Job ตาม Layer
+* เปรียบเทียบ Runtime, Compute Usage, Cost
 
 ---
 
@@ -385,93 +320,20 @@ Gold
 
 ปัจจุบัน POC ยังเป็นการทดลองโดยนำ File Upload เข้า AWS แล้วทำ ETL
 
-ดังนั้นยังไม่ได้ทดสอบ Architecture ที่เชื่อมต่อกับ Database จริงโดยตรง เช่น
-
-```text
-On-premise Database
-        ↓
-Site-to-Site VPN
-        ↓
-AWS VPC
-        ↓
-Ingestion
-        ↓
-S3 Raw
+ดังนั้นยังไม่ได้ทดสอบ ที่เชื่อมต่อกับ Database จริงโดยตรง เช่น
 ```
-
 จึงยังไม่ทราบปัญหาที่อาจเกิดขึ้นจริง เช่น
 
 * Network Latency
 * Throughput
 * Connection Stability
 * Firewall
-* Routing
-* DNS
 * Database Permission
-* VPN Failure
-* Retry
-* Incremental Load
-* Full Load
-* Connection Timeout
-* Database Load จากการ Extract
 
-### Site-to-Site VPN ปลอดภัยหรือไม่?
-
-Site-to-Site VPN สามารถใช้เป็นช่องทางที่ปลอดภัยในการเชื่อมต่อ On-premise กับ AWS โดยมีการเข้ารหัส Traffic ระหว่างฝั่ง On-premise และ AWS
-
-อย่างไรก็ตาม
-
-> **การใช้ VPN ไม่ได้หมายความว่า Architecture ทั้งหมดจะปลอดภัยโดยอัตโนมัติ**
-
-ยังต้องออกแบบ
-
-* Network Segmentation
-* Security Group
-* Network ACL
-* Route Table
-* IAM
-* Database Authentication
-* Least Privilege
-* Encryption
-* Secrets Management
-* Logging
-* Monitoring
-
-ให้เหมาะสม
-
-### ประเด็นที่ต้องทดสอบเพิ่ม
-
-ต้องทดสอบการ Ingestion จาก Database จริง โดยเฉพาะ Incremental Load เช่น
-
-```text
-Database
-   ↓
-Initial Full Load
-   ↓
-S3 Raw
-   ↓
-Subsequent Incremental Load
-   ↓
-เฉพาะ Record ที่เพิ่ม/แก้ไข
+### Site-to-Site VPN ปลอดภัย พอไหม *หรือ อนาคตจะมีแพลน ต่อสาย  Direct connect (เป็น private)
 ```
 
-เพื่อลดการอ่านข้อมูลทั้งหมดจาก Database ทุกครั้ง
 
-### Sub-task
-
-* [ ] ทดสอบ Site-to-Site VPN
-* [ ] ทดสอบ Connectivity จาก AWS → Database
-* [ ] ทดสอบ Firewall / Security Group
-* [ ] ทดสอบ Network Latency
-* [ ] ทดสอบ Throughput
-* [ ] ทดสอบ Full Load
-* [ ] ทดสอบ Incremental Load
-* [ ] ทดสอบ Connection Failure / Retry
-* [ ] ประเมิน Load ที่เกิดขึ้นกับ Source Database
-* [ ] กำหนด Schedule ของ Data Ingestion
-* [ ] กำหนด Monitoring / Alert
-
----
 
 # 5. Malware / Security Scanning
 
@@ -485,22 +347,19 @@ Raw → Bronze
 
 เพื่อค้นหา Malware / Security Threat
 
-อย่างไรก็ตาม หากทำการ Scan ข้อมูลทุก Object อาจทำให้เกิด Cost เพิ่มขึ้นอย่างมีนัยสำคัญ โดยเฉพาะเมื่อ Data Volume สูง
+หาก Scan ข้อมูลทุก Object อาจทำให้เกิด Cost เยอะ (แค่ Amazon GuardDuty ) ก็ 3500 us ต่อเดือนแล้ว 
 
-อีกประเด็นคือข้อมูลบางส่วนอาจมี Source เป็น Database โดยตรง เช่น
+แต่ข้อมูลบางส่วนมี Source เป็น Database โดยตรง (จากทั้ง cloud และ on premise)  
 
 ```text
-On-premise Database
-Cloud Database
+Cloud Database, on premise
         ↓
 Ingestion
         ↓
 S3
 ```
 
-ซึ่งมีความเสี่ยงและลักษณะข้อมูลแตกต่างจากไฟล์ที่ได้รับจาก External Source
-
-ดังนั้นไม่ควรตั้งสมมติฐานว่า “ต้อง Scan ทุก Object” โดยไม่วิเคราะห์ Data Source ก่อน
+ดังนั้นต้องลองตั้งสมมุติฐานหรือประเมินจากความเสี่ยงจากแต่ละSource ว่า ต้อง Scan ทุก Object ไหม หรือแค่บางส่วน 
 
 ### แนวทางที่ควรศึกษา
 
@@ -508,64 +367,19 @@ S3
 
 * Data มาจากไหน
 * เป็น File หรือ Database
-* เป็น External Upload หรือ Internal System
-* มี User Upload หรือไม่
-* เป็น Executable File หรือไม่
 * มี Sensitive Data หรือไม่
 * ข้อมูลมีความสำคัญระดับใด
 * มีโอกาสถูกนำ Malware เข้ามาหรือไม่
 
-จากนั้นจึงกำหนด Scan Policy
 
-ตัวอย่าง:
 
-```text
-External File Upload
-        ↓
-Mandatory Malware Scan
-        ↓
-S3 Raw
-```
-
-ขณะที่
-
-```text
-Trusted Database
-        ↓
-Controlled Ingestion
-        ↓
-S3 Raw
-```
-
-อาจใช้ Security Control คนละรูปแบบ เช่น IAM, Network Security, Encryption, Data Validation และ Monitoring แทนการ Scan ทุก Object
-
-### Sub-task
-
-* [ ] สำรวจ Data Source ทั้งหมด
-* [ ] จัดประเภท Trusted / Untrusted Source
-* [ ] วิเคราะห์ Malware Risk
-* [ ] ประเมินว่าข้อมูลประเภทใดจำเป็นต้อง Scan
-* [ ] ประเมิน Cost ของการ Scan ทุก Object
-* [ ] เปรียบเทียบ Full Scan กับ Selective Scan
-* [ ] กำหนด Security Control สำหรับ Database Ingestion
-* [ ] กำหนด Security Control สำหรับ External File Upload
-* [ ] กำหนด Logging / Alert / Incident Response
-
----
 
 # 6. Amazon Redshift จำเป็นใน Phase 1 หรือไม่?
 
-### ความเข้าใจเดิมที่ต้องแก้
 
-เดิมมีความเข้าใจว่า
+Amazon Redshift เป็น Cloud Data Warehouse สำหรับ Analytical Workload
 
-> Redshift ทำหน้าที่เป็น Data Warehouse ที่ Replicate ข้อมูลจาก S3 มาเก็บไว้เพื่อ Query ให้เร็วขึ้น
-
-แนวคิดนี้ **ไม่ถูกทั้งหมด**
-
-Amazon Redshift เป็น **Cloud Data Warehouse** สำหรับ Analytical Workload
-
-สามารถโหลดข้อมูลจาก S3 เข้า Redshift ได้ เช่น
+สามารถโหลดข้อมูลจาก S3 เข้า Redshift ได้ (วิธีที่เราวางแพลนไว้)
 
 ```text
 S3
@@ -575,11 +389,10 @@ COPY
 Redshift Tables
 ```
 
-แต่ Redshift ไม่ได้ทำหน้าที่เป็น Backup / Replica ของ S3 โดยอัตโนมัติ
 
-ในอีกกรณีหนึ่ง Redshift สามารถ Query ข้อมูลที่อยู่บน S3 โดยตรงผ่านความสามารถอย่าง Redshift Spectrum / Data Lake integration ได้ โดยไม่จำเป็นต้องโหลดข้อมูลทั้งหมดเข้า Redshift ก่อน
+*มี service นึงที่ Redshift สามารถ Query ข้อมูลที่อยู่บน S3 โดยตรงผ่าน Redshift Spectrum ได้ โดยไม่จำเป็นต้องโหลดข้อมูลทั้งหมดเข้า Redshift ก่อน
 
-Redshift เองมี Storage Architecture ของตัวเอง โดยข้อมูลใน Redshift Managed Storage ใช้ S3 เป็น underlying storage แต่ไม่ควรตีความว่าเป็น “การ Backup S3”
+Redshift เองมี Storage Architecture ของตัวเอง โดยข้อมูลใน Redshift Managed Storage ใช้ S3 เป็น underlying storage 
 
 ### เปรียบเทียบ Athena กับ Redshift
 
@@ -588,7 +401,6 @@ Redshift เองมี Storage Architecture ของตัวเอง โด
 เหมาะกับ
 
 * Ad-hoc Query
-* Data Exploration
 * Query ข้อมูลเป็นครั้งคราว
 * Data Lake
 * Query บน Parquet / Iceberg
@@ -607,7 +419,7 @@ Athena
 BI / Analysis
 ```
 
-Athena สามารถลด Data Scan ได้จากการใช้ Parquet, Column Projection และ Partitioning ซึ่งช่วยทั้ง Performance และ Cost
+Athena สามารถลด Data Scan ได้จากการใช้ Parquet และ Partitioning ซึ่งช่วยทั้ง Performance และ Cost
 
 #### Redshift
 
@@ -619,8 +431,7 @@ Athena สามารถลด Data Scan ได้จากการใช้ P
 * Aggregation จำนวนมาก
 * Concurrent Query สูง
 * Dashboard ที่มีการ Query ซ้ำ ๆ
-* BI Workload ที่ต้องการ Performance ที่คาดการณ์ได้
-* Data Model ที่ออกแบบเพื่อ Analytical Workload โดยเฉพาะ
+* BI Workload ที่ต้องการ Performance หรือผู้บริหารต้องดูบ่อยๆ 
 
 ตัวอย่าง:
 
@@ -636,20 +447,15 @@ BI Dashboard
 
 ### ดังนั้น Redshift จำเป็นใน Phase 1 หรือไม่?
 
-**ยังไม่ควรสรุปว่าจำเป็นตั้งแต่ Phase 1**
-
-อยู่ในช่วง POC และยังไม่ได้ทดสอบกับข้อมูลจริง
+เนื่องด้วยหากต้องการควบคุมcost  และ Redshift  เหมือนเป็นตัวเสริม ที่มำให้queryเร็วขึ้น แต่จริงๆ สามารถใช้แค่ Athena ก็ได้
+และอยู่ในช่วง POC และยังไม่ได้ทดสอบกับข้อมูลจริง ต้องรอดู
 
 * Query จากข้อมูลจริง
-* Dataset จริง
-* จำนวน User จริง
-* จำนวน Concurrent Query
 * Dashboard จริง
 * Query Complexity จริง
 * Response Time Requirement
-* Athena Cost
 
-ควรเริ่มจาก
+ช่วงแรกอาจเริ่มจาก ควรเริ่มจาก
 
 ```text
 S3
@@ -669,11 +475,9 @@ BI / Dashboard
 
 * Query ใช้เวลานานเกิน Requirement
 * มี Query จำนวนมาก
-* มี Concurrent Users สูง
 * Query มี Join / Aggregation ซับซ้อน
 * Dashboard ต้องการ Response Time ต่ำ
 * Athena Cost จาก Query Volume สูง
-* ต้องการ Data Warehouse Model โดยเฉพาะ
 
 จึงค่อยพิจารณา Redshift
 
@@ -698,8 +502,6 @@ Glue
       ↓
 Gold
       ↓
-Iceberg + Parquet
-      ↓
 Athena
       ↓
 BI / Dashboard
@@ -716,115 +518,3 @@ BI / Dashboard
 | Dashboard Response | xxx sec |
 
 แล้วนำผลมาเปรียบเทียบกับ Redshift
-
-> **Decision ควรเกิดจาก Benchmark จริง ไม่ใช่เลือก Redshift เพียงเพราะเป็น Data Warehouse**
-
----
-
-# 7. สรุป Sub-task ที่เพิ่มใน ClickUp
-
-## 1. S3 Architecture & Data Classification
-
-* [ ] สำรวจ Data Source และ Data Type ทั้งหมด
-* [ ] กำหนด Data Classification
-* [ ] กำหนด Bucket Structure
-* [ ] กำหนด Storage Class
-* [ ] กำหนด Primary Region
-* [ ] ประเมินข้อมูลที่ต้องทำ Multi-Region
-* [ ] กำหนด RPO / RTO
-* [ ] ประเมิน S3 + CRR Cost
-* [ ] ออกแบบ Replication / DR Strategy
-
-## 2. Data Lake Structure & Partition
-
-* [ ] กำหนด Raw / Bronze / Silver / Gold
-* [ ] สำรวจ Query Pattern
-* [ ] กำหนด Partition Strategy
-* [ ] ทดลอง Year / Month Partition
-* [ ] เปรียบเทียบ Data Scanned ก่อน/หลัง Partition
-* [ ] เปรียบเทียบ Athena Runtime
-* [ ] เปรียบเทียบ Athena Cost
-* [ ] ตรวจสอบ Small Files
-* [ ] กำหนด Iceberg Table Structure
-
-## 3. Glue ETL Architecture
-
-* [ ] กำหนด Transformation ในแต่ละ Layer
-* [ ] ออกแบบ Glue Job
-* [ ] ทดลอง Single Job vs Multi Job
-* [ ] เปรียบเทียบ Runtime
-* [ ] เปรียบเทียบ Compute Usage
-* [ ] ประเมิน Cost
-* [ ] กำหนด Job Dependency
-* [ ] กำหนด Retry / Error Handling
-* [ ] กำหนด Monitoring
-
-## 4. Production Database Ingestion
-
-* [ ] ทดสอบ Site-to-Site VPN
-* [ ] ทดสอบ AWS → On-premise Database
-* [ ] ทดสอบ Full Load
-* [ ] ทดสอบ Incremental Load
-* [ ] ทดสอบ Network Failure
-* [ ] ทดสอบ Retry
-* [ ] ประเมิน Source Database Load
-* [ ] กำหนด Ingestion Schedule
-
-## 5. Security / Malware Scanning
-
-* [ ] สำรวจ Data Source
-* [ ] จัดประเภท Trusted / Untrusted
-* [ ] วิเคราะห์ Malware Risk
-* [ ] ประเมิน Full Scan Cost
-* [ ] ทดลอง Selective Scan
-* [ ] กำหนด Security Control ตาม Data Type
-* [ ] กำหนด Monitoring / Alert
-
-## 6. Athena vs Redshift Benchmark
-
-* [ ] นำข้อมูลจริงเข้าระบบ
-* [ ] สร้าง Query ที่ใช้งานจริง
-* [ ] สร้าง Dashboard ตัวอย่าง
-* [ ] Benchmark Athena
-* [ ] วัด Query Runtime
-* [ ] วัด Data Scanned
-* [ ] วัด Cost
-* [ ] ทดสอบ Concurrent Query
-* [ ] ประเมิน Requirement ด้าน Response Time
-* [ ] เปรียบเทียบกับ Redshift
-* [ ] สรุปว่า Redshift จำเป็นใน Phase 1 หรือไม่
-
----
-
-## Priority ที่แนะนำสำหรับ POC
-
-ผมแนะนำให้เรียงลำดับการทำ **ไม่ใช่ตาม Technology แต่ตาม Dependency** ดังนี้
-
-**P1 — ต้องทำก่อน**
-
-1. Data Classification
-2. Raw / Bronze / Silver / Gold Definition
-3. Real Database Ingestion
-4. Iceberg + Parquet + Partition Design
-
-**P2 — ทำต่อจาก P1**
-
-5. Glue Job Architecture
-6. Data Quality
-7. Security / Malware Strategy
-8. Performance Benchmark Athena
-
-**P3 — ใช้ผล Benchmark ตัดสิน**
-
-9. Redshift Evaluation
-10. Multi-Region / CRR
-11. DR / RPO / RTO
-12. Cost Optimization
-
-เหตุผลคือ **ยังไม่ควรตัดสินใจเรื่อง Multi-Region หรือ Redshift จาก POC ที่ใช้ไฟล์ Upload เอง** เพราะตัวแปรสำคัญอย่าง Data Volume, Query Pattern, Database Ingestion, Concurrent Users และ Dashboard Workload ยังไม่ได้ถูกทดสอบกับข้อมูลจริง
-
-ดังนั้น Milestone สำคัญที่สุดของ POC รอบถัดไปคือ:
-
-**`Real Database → S3 → Glue → Iceberg/Parquet → Athena → Real Query/Dashboard → Benchmark`**
-
-เมื่อได้ตัวเลขจริงแล้วจึงค่อยตัดสินใจเรื่อง **Partition / Glue Architecture / Redshift / Multi-Region / Security Cost** จะมีเหตุผลรองรับมากกว่าครับ
