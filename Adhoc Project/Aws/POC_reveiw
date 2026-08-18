@@ -1,4 +1,50 @@
-# สรุปปัญหาและ Sub-task จากการ POC AWS Data Lake by Joe
+# สรุปประเด็นจากการ POC AWS Data Lake 
+Review by p'Max aws
+1. การเชื่อมต่อ Database / Cloud ผ่าน Site-to-Site VPN (Subtask 1)
+Status: In Progress
+Issue: Pipeline ปัจจุบัน Ingest ข้อมูลจาก Database เดิมเข้า S3 ผ่าน Site-to-Site VPN โดยมี External Server เป็นจุดเชื่อมต่อ จึงต้องประเมินด้าน Security และ Performance
+Proposed Solution:** อยู่ระหว่างทดสอบการเชื่อมต่อ Database ผ่าน Site-to-Site VPN ซึ่งมีการ เEncryption ในอนาคตอาจพิจารณา Direct Connect หากมีความต้องการด้าน Performance หรือปริมาณข้อมูลเพิ่มขึ้น * โดยเปรียบเทียบ Cost และ Performance อีกครั้ง
+
+2. Malware / Security Scanning (Amazon GuardDuty)
+Status: In Progress
+Issue: ต้องประเมินความจำเป็นในการตรวจสอบ Malware สำหรับข้อมูลที่ Ingest เข้า S3 เนื่องจากมี Cost และต้องใช้ร่วมกับ Security Services อื่น
+Proposed Solution: ข้อมูลมาจาก Internal Database ผ่าน Site-to-Site VPN (On-premise/cloud ) มีการควบคุม Network ระหว่าง Source และ AWS อยู่แล้ว อย่างไรก็ตาม VPN ไม่ได้ทำหน้าที่ Scan Malware โดยตรง เบื้องต้นอาจยังไม่จำเป็นต้อง Scan ข้อมูลทั้งหมด และพิจารณาเป็นราย Source/ประเภทข้อมูลตามระดับความเสี่ยง * Pipe line Draft แรกๆ ยังไม่มีส่วน Amazon GuardDuty
+
+3. การกำหนด Bronze / Silver / Gold และ Glue Job
+Status: In Progress
+Issue: ปัจจุบันยังไม่ได้กำหนด Definition ของแต่ละ Layer / Bucket อย่างชัดเจน ทำให้ยังไม่สามารถออกแบบ Glue Job ได้เหมาะสม
+Proposed Solution: กำหนด Definition ของ Raw / Bronze / Silver / Gold ตาม Medallion Architecture และออกแบบ Glue Job โดยทดลองแยก Job ตาม Layer เพื่อเปรียบเทียบ Runtime, Compute Usage และ Cost
+
+4. Amazon Redshift จำเป็นต้องใช้ใน Phase 1 หรือไม่?
+Status: Testing
+Issue: Redshift เป็น Data Warehouse สำหรับงาน Analytics ที่มี Compute สำหรับ Query โดยเฉพาะ ขณะที่ Athena เป็น Serverless Query Service จึงต้องทดสอบว่าปริมาณข้อมูลและรูปแบบการใช้งาน ว่าจำเป็นต้องใช้ Redshift ไหม หรือ  S3 + Athena เพียงพอแล้ว
+Proposed Solution: รอทีม AWS Set up Demo Redshift เพื่อทดลองใช้งานและเปรียบเทียบ Performance / Cost จาก Workload จริง
+
+5. การออกแบบ S3 Bucket, Region และ Schema (Glue ETL)
+Status: In Progress
+Issue: เบื้องต้นยังไม่ได้กำหนด S3 Bucket Structure และ Data Placement Strategy อย่างชัดเจน
+Proposed Solution: สำรวจและจัดประเภทข้อมูลตามความสำคัญและระดับความ Sensitive รวมถึงพิจารณาว่าข้อมูลใดจำเป็นต้อง Replicate Cross-Region และกำหนด Bucket / Region ให้เหมาะสมกับลักษณะการใช้งาน 
+
+6. การเชื่อมต่อ / ใช้งาน Amazon QuickSight
+Status: Complete
+Issue: QuickSight ยังไม่มี Region ในประเทศไทย ทำให้การใช้งานร่วมกับ S3 / Athena ใน Thailand Region ต้องมีการเชื่อมต่อข้าม Region ซึ่งอาจส่งผลต่อ Performance และ Latency
+Proposed Solution: จากผลทดสอบพบว่า Cross-Region ส่งผลให้ Runtime / Latency เพิ่มขึ้นอย่างมีนัยสำคัญ (ผลทดสอบในไฟล์Athena Performance) รวมถึงต้องพิจารณาประเด็นด้าน PDPA สำหรับการส่งข้อมูลข้าม Region โดยมีแนวทางดังนี้
+-1. ใช้ Power BI แทนใน Phase 1 หรือจนกว่า QuickSight จะรองรับ Thailand Region
+-2. Replicate Data จาก S3 Thailand ไปยัง Region ที่รองรับ QuickSight โดยต้องพิจารณาเรื่อง PDPA เพิ่มเติม
+
+7. การเชื่อมต่อ Amazon Athena – Power BI
+Status: Complete
+Issue: ทดสอบการใช้ Athena เป็น Data Source สำหรับ Power BI เพื่อเป็นทางเลือกในการทำ BI Dashboard
+Proposed Solution: สามารถเชื่อมต่อได้แล้วผ่าน Athena ODBC โดยใช้ Access Key และ Secret Key ที่admin สร้างให้
+
+8. การ Migration จาก Azure Synapse → AWS
+Status: In Progress
+Issue: ปัจจุบันข้อมูลจาก SharePoint 365 / Azure Data Lake Storage ใช้ Azure Synapse/ ต้องทดสอบย้ายระบบมาใช้งาน AWS
+Proposed Solution: สำรวจการใช้งานระบบเดิมก่อนว่าใช้ Service และ Function ใดบ้าง จากนั้นนำมาเปรียบเทียบกับ AWS Services ที่เหมาะสม เช่น S3, Glue, Athena และ Redshift และออกแบบ Flow ใหม่ โดยรายละเอียดอยู่ใน Subtask 8
+
+
+
+# รายละเอียด 
 
 ## 1. การออกแบบ S3 Bucket และการกำหนด Region
 
@@ -139,13 +185,14 @@ month
 
 หรือในบางกรณี:
 
-```text
+```
+text
 year
 month
 day
 
 แต่ไม่ควรแบ่งละเอียดเกินความจำเป็น เพราะจะทำให้เกิด Small Files / Too Many Partitions  (ควรแบ่งแค่ต่ำสุด month ก็พอนะ) 
-
+```
 ### Sub-task
 
 * สำรวจ Query Pattern ของแต่ละ Dataset
