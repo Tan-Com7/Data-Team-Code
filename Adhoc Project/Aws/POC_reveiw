@@ -1,0 +1,567 @@
+# สรุปประเด็นจากการ POC AWS Data Lake 
+Review by p'Max aws
+1. การเชื่อมต่อ Database / Cloud ผ่าน Site-to-Site VPN (Subtask 1)
+Status: In Progress
+Issue: Pipeline ปัจจุบัน Ingest ข้อมูลจาก Database เดิมเข้า S3 ผ่าน Site-to-Site VPN โดยมี External Server เป็นจุดเชื่อมต่อ จึงต้องประเมินด้าน Security และ Performance
+Proposed Solution:** อยู่ระหว่างทดสอบการเชื่อมต่อ Database ผ่าน Site-to-Site VPN ซึ่งมีการ เEncryption ในอนาคตอาจพิจารณา Direct Connect หากมีความต้องการด้าน Performance หรือปริมาณข้อมูลเพิ่มขึ้น * โดยเปรียบเทียบ Cost และ Performance อีกครั้ง
+
+2. Malware / Security Scanning (Amazon GuardDuty)
+Status: In Progress
+Issue: ต้องประเมินความจำเป็นในการตรวจสอบ Malware สำหรับข้อมูลที่ Ingest เข้า S3 เนื่องจากมี Cost และต้องใช้ร่วมกับ Security Services อื่น
+Proposed Solution: ข้อมูลมาจาก Internal Database ผ่าน Site-to-Site VPN (On-premise/cloud ) มีการควบคุม Network ระหว่าง Source และ AWS อยู่แล้ว อย่างไรก็ตาม VPN ไม่ได้ทำหน้าที่ Scan Malware โดยตรง เบื้องต้นอาจยังไม่จำเป็นต้อง Scan ข้อมูลทั้งหมด และพิจารณาเป็นราย Source/ประเภทข้อมูลตามระดับความเสี่ยง * Pipe line Draft แรกๆ ยังไม่มีส่วน Amazon GuardDuty
+
+3. การกำหนด Bronze / Silver / Gold และ Glue Job
+Status: In Progress
+Issue: ปัจจุบันยังไม่ได้กำหนด Definition ของแต่ละ Layer / Bucket อย่างชัดเจน ทำให้ยังไม่สามารถออกแบบ Glue Job ได้เหมาะสม
+Proposed Solution: กำหนด Definition ของ Raw / Bronze / Silver / Gold ตาม Medallion Architecture และออกแบบ Glue Job โดยทดลองแยก Job ตาม Layer เพื่อเปรียบเทียบ Runtime, Compute Usage และ Cost
+
+4. Amazon Redshift จำเป็นต้องใช้ใน Phase 1 หรือไม่?
+Status: Testing
+Issue: Redshift เป็น Data Warehouse สำหรับงาน Analytics ที่มี Compute สำหรับ Query โดยเฉพาะ ขณะที่ Athena เป็น Serverless Query Service จึงต้องทดสอบว่าปริมาณข้อมูลและรูปแบบการใช้งาน ว่าจำเป็นต้องใช้ Redshift ไหม หรือ  S3 + Athena เพียงพอแล้ว
+Proposed Solution: รอทีม AWS Set up Demo Redshift เพื่อทดลองใช้งานและเปรียบเทียบ Performance / Cost จาก Workload จริง
+
+5. การออกแบบ S3 Bucket, Region และ Schema (Glue ETL)
+Status: In Progress
+Issue: เบื้องต้นยังไม่ได้กำหนด S3 Bucket Structure และ Data Placement Strategy อย่างชัดเจน
+Proposed Solution: สำรวจและจัดประเภทข้อมูลตามความสำคัญและระดับความ Sensitive รวมถึงพิจารณาว่าข้อมูลใดจำเป็นต้อง Replicate Cross-Region และกำหนด Bucket / Region ให้เหมาะสมกับลักษณะการใช้งาน 
+
+6. การเชื่อมต่อ / ใช้งาน Amazon QuickSight
+Status: Complete
+Issue: QuickSight ยังไม่มี Region ในประเทศไทย ทำให้การใช้งานร่วมกับ S3 / Athena ใน Thailand Region ต้องมีการเชื่อมต่อข้าม Region ซึ่งอาจส่งผลต่อ Performance และ Latency
+Proposed Solution: จากผลทดสอบพบว่า Cross-Region ส่งผลให้ Runtime / Latency เพิ่มขึ้นอย่างมีนัยสำคัญ (ผลทดสอบในไฟล์Athena Performance) รวมถึงต้องพิจารณาประเด็นด้าน PDPA สำหรับการส่งข้อมูลข้าม Region โดยมีแนวทางดังนี้
+-1. ใช้ Power BI แทนใน Phase 1 หรือจนกว่า QuickSight จะรองรับ Thailand Region
+-2. Replicate Data จาก S3 Thailand ไปยัง Region ที่รองรับ QuickSight โดยต้องพิจารณาเรื่อง PDPA เพิ่มเติม
+
+7. การเชื่อมต่อ Amazon Athena – Power BI
+Status: Complete
+Issue: ทดสอบการใช้ Athena เป็น Data Source สำหรับ Power BI เพื่อเป็นทางเลือกในการทำ BI Dashboard
+Proposed Solution: สามารถเชื่อมต่อได้แล้วผ่าน Athena ODBC โดยใช้ Access Key และ Secret Key ที่admin สร้างให้
+
+8. การ Migration จาก Azure Synapse → AWS
+Status: In Progress
+Issue: ปัจจุบันข้อมูลจาก SharePoint 365 / Azure Data Lake Storage ใช้ Azure Synapse/ ต้องทดสอบย้ายระบบมาใช้งาน AWS
+Proposed Solution: สำรวจการใช้งานระบบเดิมก่อนว่าใช้ Service และ Function ใดบ้าง จากนั้นนำมาเปรียบเทียบกับ AWS Services ที่เหมาะสม เช่น S3, Glue, Athena และ Redshift และออกแบบ Flow ใหม่ โดยรายละเอียดอยู่ใน Subtask 8
+
+
+
+# รายละเอียด 
+
+## 1. การออกแบบ S3 Bucket และการกำหนด Region
+
+### ปัญหาที่พบ
+
+จากการ  เบื้องต้น พบว่ายังไม่ได้วางแผนกำหนด **S3 Bucket Structure และ Data Placement Strategy** อย่างชัดเจน เช่น
+
+* ข้อมูลประเภทใดจำเป็นต้องทำ Multi-Region
+* ข้อมูลใดควรเก็บไว้ S3 Standard, Intelligent-Tiering, Standard-IA หรือ Glacier
+* ข้อมูลสำคัญระดับใดที่ต้องมี Disaster Recovery ข้าม Region
+* ต้องกำหนด RPO/RTO ของข้อมูลแต่ละประเภทเท่าใด
+
+### เพิ่มเติม S3 Region และ Availability Zone
+
+- เมื่อสร้าง S3 Bucket จะต้องเลือก AWS Region ที่ต้องการจัดเก็บข้อมูล แต่สำหรับ S3 Standard ผู้ใช้งานไม่ได้เป็นผู้เลือก Availability Zone เอง
+
+- AWS S3 จะออกแบบการจัดเก็บข้อมูลแบบ redundant ภายใน Region โดย S3 Standard, Intelligent-Tiering, Standard-IA และ Glacier หลายประเภท ถูกออกแบบให้จัดเก็บข้อมูลข้ามอย่างน้อย 3 Availability Zones ภายใน Region เดียวกัน เพื่อรองรับความเสียหายระดับ AZ
+
+- S3 Standard มีความทนทานของข้อมูลที่ออกแบบไว้ที่ **99.999999999% (11 nines)** และ Availability ที่ออกแบบไว้ที่ 99.99% ต่อปี
+
+- ดังนั้น หากเกิดปัญหาที่ Availability Zone ใด AZ หนึ่ง ข้อมูลยังสามารถได้รับการปกป้องจาก redundancy ภายใน Region ได้
+
+- แต่ *ไม่ได้หมายความว่าสามารถป้องกันเหตุการณ์ระดับ AWS Region ได้ทั้งหมด* หากต้องการ Disaster Recovery ในกรณีที่ทั้ง Region ไม่สามารถใช้งานได้ จะต้องพิจารณาการเก็บข้อมูลในอีก Region หนึ่ง โดยใช้ **S3 Cross-Region Replication  
+
+### Multi-Region Replication
+
+หากกำหนดให้ข้อมูลบางประเภทต้องมีสำเนาในอีก Region จะต้องมี Destination Bucket ใน Region ปลายทาง และกำหนด *Replication Rule* เพื่อให้ S3 ทำการ replicate object จาก Source Bucket ไปยัง Destination Bucket แบบ asynchronous
+
+สามารถกำหนดให้ replicate ทั้ง Bucket หรือเลือกเฉพาะข้อมูลบางประเภทผ่าน Prefix/Tag ได้
+
+### ข้อดีของ Multi-Region
+
+* เพิ่มความสามารถในการรองรับ Regional Disaster
+* สามารถวางข้อมูลใกล้กับผู้ใช้งานหรือระบบในแต่ละ Region เพื่อลด latency  **ปกติใช้กับ บริษัท global ที่มีฐานลูกค้าอยู่หลายประเทศ
+* รองรับ Requirement ด้าน Data Residency / Compliance บางประเภท 
+
+### ข้อเสีย / สิ่งที่ต้องพิจารณา
+ 
+* Storage Cost เพิ่มขึ้นจากการมีสำเนาข้อมูลเพิ่มเติม  * คูณ2จากเดิม 
+* มีค่า Data Transfer ระหว่าง Region
+* Replication เป็น asynchronous จึงต้องพิจารณา RPO 
+* ต้องออกแบบ Failover / Failback เพิ่มเติม
+* ต้องบริหาร Bucket, IAM และ Security Policy ของแต่ละ Region
+
+ดังนั้น **ไม่ควรทำ Multi-Region กับข้อมูลทั้งหมดโดยอัตโนมัติ** แต่ควรทำ Data Classification ก่อน แล้วกำหนดว่า Dataset ใดมีความสำคัญเพียงพอที่จะต้องมี Cross-Region DR * (CRR) ส่วนใหญ่ระดับ ข้อมูลธนาคาร การเงิน ไรแบบนัน
+
+### ตัวอย่างแนวทางเบื้องต้น
+
+| Data Type                     | ความสำคัญ | Region  | Replication      | Storage                                  
+| ----------------------------- | ---------| -------| ----------------| --------------
+| Transaction / Critical Data   | สูง       | Primary | พิจารณา CRR       | S3 Standard                              
+| Sensitive Data                | สูง       | Primary | พิจารณาตาม Policy | S3 Standard / Intelligent       
+| Analytics Data                | กลาง     | Primary | อาจไม่จำเป็น       | S3 Standard / Intelligent      
+| Historical Data               | ต่ำ       | Primary | อาจไม่จำเป็น        | Glacier                  
+| Temporary / Re-creatable Data | ต่ำ       | Primary | ไม่จำเป็น           | S3 Standard 
+
+> หมายเหตุ: Storage Class ต้องพิจารณาจาก Access Pattern และ Retention Policy ไม่ควรเลือก Glacier เพียงเพราะเป็นข้อมูลเก่า เพราะ Glacier มี Retrieval Cost และระยะเวลาขั้นต่ำในการจัดเก็บในบาง Storage Class
+> พิจราณาคร่าวๆ ข้อมูลของ COM7อาจไม่ต้อง  CRR ก็ได้ 
+
+### task
+
+* สำรวจและจัดประเภทข้อมูลทั้งหมด
+* จัดลำดับความสำคัญของข้อมูล Critical / Important / Normal
+* กำหนด Retention Period ของแต่ละ Dataset
+* ประเมิน Dataset ที่จำเป็นต้องทำ Multi-Region
+* ประเมิน Storage Class ที่เหมาะสมกับแต่ละ Dataset
+* ประเมิน Cost ของ S3 Storage +
+---
+
+# 2. Iceberg Table / Parquet และ Partitioning   *Parquet อ่านว่า พาร์- เค
+
+### ปัญหาที่พบ
+
+ปัจจุบันสามารถทำ ETL จาก Raw Data และแปลงข้อมูลเป็น **Apache Iceberg Table + Parquet** ได้แล้ว แต่ยังไม่ได้ออกแบบ Partition Strategy อย่างชัดเจน
+
+การใช้ Parquet เป็นแนวทางที่เหมาะกับ Analytical Workload เนื่องจากเป็น Columnar Format และสามารถช่วยลดปริมาณข้อมูลที่ต้องอ่านเมื่อ Query เฉพาะบาง Column
+
+อย่างไรก็ตาม การใช้ Parquet เพียงอย่างเดียวไม่ได้หมายความว่าจะลด Data Scan ได้สูงสุด การออกแบบ Partition ก็มีผลต่อประสิทธิภาพของ Athena โดยตรง
+
+### Partitioning คืออะไร
+
+Partitioning คือการแบ่งข้อมูลออกเป็นกลุ่มตาม Column ที่กำหนด เช่น
+
+```text
+sales/
+  year=2025/
+    month=01/
+    month=02/
+    month=03/
+  year=2026/
+    month=01/
+    month=02/
+```
+
+หาก Query ต้องการเฉพาะข้อมูลปี 2026 Athena สามารถเลือกอ่านเฉพาะ Partition ที่เกี่ยวข้อง แทนที่จะอ่านข้อมูลทั้งหมด
+
+AWS ระบุว่า Partitioning สามารถช่วยลดปริมาณข้อมูลที่ Athena ต้อง Scan ซึ่งส่งผลทั้งต่อ Performance และ Query Cost
+
+### ตัวอย่าง
+
+หาก Table `Sales` มีข้อมูล 5 ปี และ Query ส่วนใหญ่เป็น
+
+```sql
+SELECT *
+FROM sales
+WHERE year = '2026'
+  AND month = '08';
+```
+
+การ Partition ด้วย
+
+```text
+year / month
+```
+
+จะช่วยให้ Athena อ่านเฉพาะ Partition ที่เกี่ยวข้อง แทนที่จะ Scan ข้อมูลทั้ง 5 ปี
+
+### แต่ไม่ควร Partition ทุก Table
+
+การ Partition ไม่ได้ทำให้ Query เร็วขึ้นเสมอไป
+
+หาก Dataset มีขนาดเล็ก หรือ Query ส่วนใหญ่จำเป็นต้องอ่านข้อมูลทั้งหมด การ Partition อาจไม่ได้ให้ประโยชน์มากนัก
+
+ตัวอย่างเช่น Inventory ที่มีข้อมูลไม่มาก และ Query ส่วนใหญ่ต้องอ่าน Inventory ทั้งหมด อาจไม่จำเป็นต้อง Partition
+
+นอกจากนี้ Partition มากเกินไปสามารถสร้างจำนวนไฟล์และ Metadata จำนวนมาก ซึ่งอาจทำให้ Query Planning และ Management มี Overhead เพิ่มขึ้นได้
+
+ดังนั้นควรเลือก Partition Key จาก **Query Pattern จริง** มากกว่าการ Partition ทุก Table ตามความเคยชิน
+
+### แนวทางเบื้องต้น
+
+ข้อมูลประเภท Transaction / Sales / Enquiry ที่มีข้อมูลจำนวนมากและ Query ตามช่วงเวลาเป็นประจำ อาจพิจารณา:
+
+```text
+year
+month
+```
+
+หรือในบางกรณี:
+
+```
+text
+year
+month
+day
+
+แต่ไม่ควรแบ่งละเอียดเกินความจำเป็น เพราะจะทำให้เกิด Small Files / Too Many Partitions  (ควรแบ่งแค่ต่ำสุด month ก็พอนะ) 
+```
+### Sub-task
+
+* สำรวจ Query Pattern ของแต่ละ Dataset
+* ระบุ Column ที่ถูกใช้ใน WHERE / Filter บ่อย
+* ระบุ Dataset ที่มี Volume สูง
+* ทดลอง Partition แบบ Year / Month
+* เปรียบเทียบ Query ก่อนและหลัง Partition
+
+# 3. การกำหนด Bronze / Silver / Gold และ Glue Job
+
+### ปัญหาที่พบ
+
+ปัจจุบันยังไม่ได้กำหนดขอบเขตของ
+
+```text
+Raw → Bronze → Silver → Gold
+```
+
+อย่างชัดเจน
+
+ส่งผลให้ยังไม่สามารถกำหนด Glue Job Architecture ได้อย่างเหมาะสม เช่น
+
+* Job ใดรับผิดชอบ Bronze
+* Job ใดรับผิดชอบ Silver
+* Job ใดรับผิดชอบ Gold
+* Transformation ใดควรเกิดในแต่ละ Layer
+* Dataset ใดควรผ่านทุก Layer
+* Dataset ใดสามารถข้ามบาง Layer ได้
+
+### แนวทางที่ควรพิจารณา
+
+#### Raw
+
+เก็บข้อมูลที่ Ingest เข้ามา โดยพยายามรักษาข้อมูลต้นฉบับให้ใกล้เคียง Source มากที่สุด
+
+ตัวอย่าง:
+
+```text
+Source DB
+    ↓
+Raw
+```
+
+
+#### Bronze
+
+ทำการจัดระเบียบข้อมูลและ Standardization ขั้นพื้นฐาน เช่น
+
+* Schema normalization
+* Data type correction
+* Column naming
+* Convert เป็น Parquet / Iceberg *อาจทำ silver ก็ได้
+* Partitioning 
+
+#### Silver
+
+เป็นข้อมูลที่ผ่าน Data Cleaning และ Standardization ในระดับที่พร้อมนำไปใช้ต่อ
+
+เช่น
+
+* Data Quality
+* Deduplication
+* Standardization
+* cleansing
+* Data validation
+* การจัดการ Null / Invalid values
+* รวมข้อมูล Source เดียวกัน
+
+#### Gold
+
+เป็น Layer ที่เตรียมข้อมูลสำหรับ Business / Analytics / Dashboard
+
+เช่น
+
+* Aggregation
+* Join หลาย Dataset
+* Feature Engineering
+* One-Hot Encoding
+
+
+ตัวอย่าง:
+
+```text
+Silver
+ ↓
+Gold
+ ↓
+Athena / Redshift / BI Dashboard
+```
+
+### ประเด็น  Cost
+
+AWS Glue ETL Jobs มีค่าใช้จ่ายตาม Compute Resources และ Runtime ที่ใช้ โดยคิดค่าบริการเป็นรายเวลา ไม่ได้คิดง่าย ๆ ตามจำนวน Glue Job ที่สร้างขึ้น
+
+ดังนั้นการแยก Job ไม่ได้แปลว่าจะประหยัดเงินเสมอไป
+
+ตัวอย่างเช่น
+
+```text
+Job A
+Bronze → Silver
+อ่านข้อมูล 1 TB
+```
+
+กับ
+
+```text
+Job A
+Raw → Bronze
+
+Job B
+Bronze → Silver
+```
+
+อาจมีค่าใช้จ่ายมากหรือน้อยกว่ากัน ขึ้นอยู่กับปริมาณข้อมูลที่แต่ละ Job ต้องอ่าน ประมวลผล และเขียนออกมา
+
+ประเด็นสำคัญจึงไม่ใช่เพียง “แยก Job ให้เยอะขึ้น” แต่คือ
+
+> **ลดปริมาณข้อมูลที่ต้องอ่านและประมวลผลในแต่ละขั้นตอน และเลือก Compute ให้เหมาะกับ Workload**
+
+### สิ่งที่ควรทดสอบ
+
+ควรเปรียบเทียบอย่างน้อย 2 Architecture
+
+**Option A: Job ใหญ่**
+
+```text
+Raw
+ ↓
+Bronze → Silver → Gold
+        Glue Job เดียว
+```
+
+**Option B: แยกตาม Layer**
+
+```text
+Raw
+ ↓
+Glue Job 1
+ ↓
+Bronze
+ ↓
+Glue Job 2
+ ↓
+Silver
+ ↓
+Glue Job 3
+ ↓
+Gold
+```
+
+แล้วเปรียบเทียบ
+
+* Runtime
+* Data scanned *จำนวนข้อมูลที่อ่าน read 
+* Compute usage
+* Cost
+* Failure recovery
+### Sub-task
+
+* กำหนด Definition ของ Raw / Bronze / Silver / Gold
+* กำหนด Dataset ที่ต้องผ่านแต่ละ Layer
+* ออกแบบ Glue Job Architecture
+* ทดลองแยก Job ตาม Layer
+* เปรียบเทียบ Runtime, Compute Usage, Cost
+
+---
+
+# 4. การเชื่อมต่อ Database จริงผ่าน Site-to-Site VPN
+
+### ปัญหาที่พบ
+
+ปัจจุบัน POC ยังเป็นการทดลองโดยนำ File Upload เข้า AWS แล้วทำ ETL
+
+ดังนั้นยังไม่ได้ทดสอบ ที่เชื่อมต่อกับ Database จริงโดยตรง เช่น
+```
+จึงยังไม่ทราบปัญหาที่อาจเกิดขึ้นจริง เช่น
+
+* Network Latency
+* Throughput
+* Connection Stability
+* Firewall
+* Database Permission
+
+### Site-to-Site VPN ปลอดภัย พอไหม *หรือ อนาคตจะมีแพลน ต่อสาย  Direct connect (เป็น private)
+```
+
+
+
+# 5. Malware / Security Scanning
+
+### ปัญหาที่พบ
+
+จาก Architecture ที่ทีม AWS ออกแบบไว้ มีแนวคิดในการ Scan ข้อมูลในช่วง
+
+```text
+Raw → Bronze
+```
+
+เพื่อค้นหา Malware / Security Threat
+
+หาก Scan ข้อมูลทุก Object อาจทำให้เกิด Cost เยอะ (แค่ Amazon GuardDuty ) ก็ 3500 us ต่อเดือนแล้ว 
+
+แต่ข้อมูลบางส่วนมี Source เป็น Database โดยตรง (จากทั้ง cloud และ on premise)  
+
+```text
+Cloud Database, on premise
+        ↓
+Ingestion
+        ↓
+S3
+```
+
+ดังนั้นต้องลองตั้งสมมุติฐานหรือประเมินจากความเสี่ยงจากแต่ละSource ว่า ต้อง Scan ทุก Object ไหม หรือแค่บางส่วน 
+
+### แนวทางที่ควรศึกษา
+
+ควรทำ Data Classification / Threat Model ก่อนว่า
+
+* Data มาจากไหน
+* เป็น File หรือ Database
+* มี Sensitive Data หรือไม่
+* ข้อมูลมีความสำคัญระดับใด
+* มีโอกาสถูกนำ Malware เข้ามาหรือไม่
+
+
+
+
+# 6. Amazon Redshift จำเป็นใน Phase 1 หรือไม่?
+
+
+Amazon Redshift เป็น Cloud Data Warehouse สำหรับ Analytical Workload
+
+สามารถโหลดข้อมูลจาก S3 เข้า Redshift ได้ (วิธีที่เราวางแพลนไว้)
+
+```text
+S3
+ ↓
+COPY
+ ↓
+Redshift Tables
+```
+
+
+*มี service นึงที่ Redshift สามารถ Query ข้อมูลที่อยู่บน S3 โดยตรงผ่าน Redshift Spectrum ได้ โดยไม่จำเป็นต้องโหลดข้อมูลทั้งหมดเข้า Redshift ก่อน
+
+Redshift เองมี Storage Architecture ของตัวเอง โดยข้อมูลใน Redshift Managed Storage ใช้ S3 เป็น underlying storage 
+
+### เปรียบเทียบ Athena กับ Redshift
+
+#### Athena + S3
+
+เหมาะกับ
+
+* Ad-hoc Query
+* Query ข้อมูลเป็นครั้งคราว
+* Data Lake
+* Query บน Parquet / Iceberg
+* Workload ที่ไม่ได้มี Query ต่อเนื่องจำนวนมาก
+* ต้องการลด Infrastructure Management
+
+ตัวอย่าง:
+
+```text
+S3
+ ↓
+Iceberg / Parquet
+ ↓
+Athena
+ ↓
+BI / Analysis
+```
+
+Athena สามารถลด Data Scan ได้จากการใช้ Parquet และ Partitioning ซึ่งช่วยทั้ง Performance และ Cost
+
+#### Redshift
+
+เหมาะกับ
+
+* Data Warehouse
+* Query ที่มีความซับซ้อน
+* Join หลาย Table
+* Aggregation จำนวนมาก
+* Concurrent Query สูง
+* Dashboard ที่มีการ Query ซ้ำ ๆ
+* BI Workload ที่ต้องการ Performance หรือผู้บริหารต้องดูบ่อยๆ 
+
+ตัวอย่าง:
+
+```text
+S3 Data Lake
+      ↓
+ETL
+      ↓
+Redshift
+      ↓
+BI Dashboard
+```
+
+### ดังนั้น Redshift จำเป็นใน Phase 1 หรือไม่?
+
+เนื่องด้วยหากต้องการควบคุมcost  และ Redshift  เหมือนเป็นตัวเสริม ที่มำให้queryเร็วขึ้น แต่จริงๆ สามารถใช้แค่ Athena ก็ได้
+และอยู่ในช่วง POC และยังไม่ได้ทดสอบกับข้อมูลจริง ต้องรอดู
+
+* Query จากข้อมูลจริง
+* Dashboard จริง
+* Query Complexity จริง
+* Response Time Requirement
+
+ช่วงแรกอาจเริ่มจาก ควรเริ่มจาก
+
+```text
+S3
+ ↓
+Iceberg + Parquet
+ ↓
+Athena
+ ↓
+BI / Dashboard
+```
+
+ก่อน
+
+แล้วทำ Performance Test
+
+หากพบว่า Athena มีข้อจำกัด เช่น
+
+* Query ใช้เวลานานเกิน Requirement
+* มี Query จำนวนมาก
+* Query มี Join / Aggregation ซับซ้อน
+* Dashboard ต้องการ Response Time ต่ำ
+* Athena Cost จาก Query Volume สูง
+
+จึงค่อยพิจารณา Redshift
+
+### แนวทาง Phase 1 ที่แนะนำ
+
+```text
+Source Database
+      ↓
+Ingestion
+      ↓
+S3 Raw
+      ↓
+Glue
+      ↓
+Bronze
+      ↓
+Glue
+      ↓
+Silver
+      ↓
+Glue
+      ↓
+Gold
+      ↓
+Athena
+      ↓
+BI / Dashboard
+```
+
+จากนั้นเก็บผลการทดสอบจริง เช่น
+
+| Metric             |  Athena |
+| ------------------ | ------: |
+| Query Runtime      | xxx sec |
+| Data Scanned       |  xxx GB |
+| Query Cost         |     xxx |
+| Concurrent Users   |      xx |
+| Dashboard Response | xxx sec |
+
+แล้วนำผลมาเปรียบเทียบกับ Redshift

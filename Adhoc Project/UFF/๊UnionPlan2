@@ -1,0 +1,23 @@
+        K2 (Old DB)                    ITOS (New DB)
+             │                              │
+             │                              │
+        K2.:Table                        ITOS.Table
+             │                              │
+             └──────────────┬───────────────┘
+                            ▼
+Schema Mapping (ในexcel) เช็ค column /datatype ให้ตรงกัน
+                 (ปรับ Column / Data Type ใหม่)
+                            │
+                            ▼
+create Schema เปล่าๆ มา กำหนด datatype ใหม่, pkใหม่ (ID) เพิ่ม column ระบุว่าmigrate มาจากไหน
+  
+                            │
+                            ▼
+Insert data จากทั้ง 2 table เข้า new table (Union)  ทีละ table
+                            │
+                            ▼
+                     Stored Procedure
+                       Incremental
+                            │
+                            ▼
+          กำหนด schedule Update / Insert ทุก...
