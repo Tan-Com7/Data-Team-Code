@@ -1,7 +1,7 @@
 SELECT
 	i.inventlocationid, 
-	i.dataareaid,
 	i.itemid,ti.ItemName, 
+	i.dataareaid,
 	i.inventserialid,
 	i.availphysical,
 	ti.[Material Code], 
@@ -20,4 +20,4 @@ ON ti.DefaultDimension = tfdvs.FinancialDim
 ON i.itemid = ti.ItemId AND ti.SysCompanyId = i.dataareaid
 WHERE i.dataareaid LIKE 'GI%'
 AND i.availphysical <> 0
-ORDER BY i.inventlocationid , i.dataareaid, i.itemid ASC
+ORDER BY i.inventlocationid ,i.itemid ,i.dataareaid ASC
