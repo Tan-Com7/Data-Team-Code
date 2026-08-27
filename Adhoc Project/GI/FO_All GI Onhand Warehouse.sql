@@ -1,4 +1,4 @@
-SELECT TOP 1000
+SELECT
 	i.inventlocationid, 
 	i.dataareaid,
 	i.itemid,ti.ItemName, 
@@ -20,9 +20,4 @@ ON ti.DefaultDimension = tfdvs.FinancialDim
 ON i.itemid = ti.ItemId AND ti.SysCompanyId = 'GI'
 WHERE i.dataareaid LIKE 'GI%'
 AND i.availphysical <> 0
---GROUP BY 	
---	i.inventlocationid, 
---	i.dataareaid,
---	i.itemid,ti.ItemName, 
---	i.inventserialid
-ORDER BY i.inventlocationid , i.itemid ASC
+ORDER BY i.inventlocationid , i.dataareaid, i.itemid ASC
